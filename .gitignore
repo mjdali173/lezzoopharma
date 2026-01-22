@@ -32,3 +32,5 @@ node_modules/
 public/images/
 public/file/service-account-file.json
 database/seeders/PaymentGatewayDataTableSeeder.php
+public/file/service-account-file.json
+database/seeders/PaymentGatewayDataTableSeeder.php
