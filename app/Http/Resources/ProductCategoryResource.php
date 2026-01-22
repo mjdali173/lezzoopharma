@@ -23,6 +23,7 @@ class ProductCategoryResource extends JsonResource
             'parent_category' => optional($this->parent_category)->name,
             'status'          => $this->status,
             'parent_id'       => $this->parent_id,
+            'sort_order'      => $this->sort_order ?? 0,
             'thumb'           => $this->thumb,
             'cover'           => $this->cover
         ];
