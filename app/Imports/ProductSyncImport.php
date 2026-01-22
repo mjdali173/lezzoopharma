@@ -70,7 +70,7 @@ class ProductSyncImport implements ToModel, WithHeadingRow, SkipsEmptyRows, Skip
                 'name'        => $name,
                 'slug'        => $this->generateUniqueSlug($name),
                 'sku'         => $sku,
-                'description' => trim(($row['en_desc'] ?? '') . "\n" . ($row['img'] ?? '')),
+                'description' => trim(($row['en_desc'] ?? '')),
                 'product_category_id' => $category?->id,
                 'barcode_id' => \App\Models\Barcode::first()?->id,
                 'buying_price'  => $price,
