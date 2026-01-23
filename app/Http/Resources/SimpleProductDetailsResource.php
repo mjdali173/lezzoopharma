@@ -12,6 +12,11 @@ class SimpleProductDetailsResource extends JsonResource
 
     public function toArray($request): array
     {
+        // Null check to prevent errors
+        if (!$this->resource) {
+            return [];
+        }
+        
         $price = count($this->variations) > 0 ? $this->variation_price : $this->selling_price;
 
         return [
