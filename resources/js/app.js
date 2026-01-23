@@ -42,7 +42,9 @@ axios.interceptors.request.use(
     config => {
         config.headers['x-api-key'] = API_KEY;
         if (localStorage.getItem('vuex')) {
+            console.log('Before parse vuex');
             const vuex = JSON.parse(localStorage.getItem('vuex'));
+            console.log('After parse vuex', vuex);
             const token = vuex.auth.authToken;
             config.headers['Authorization'] = token ? `Bearer ${token}` : '';
 

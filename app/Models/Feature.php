@@ -16,6 +16,7 @@ class Feature extends Model implements HasMedia
         'title',
         'description',
         'icon',
+        'link',
         'sort_order',
         'status'
     ];

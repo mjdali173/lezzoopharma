@@ -571,7 +571,7 @@ public function mostPopularProducts(PaginateRequest $request)
                 }
             }
 
-            $productCategory = Product::select('products.id', 'products.name', 'products.sku', 'products.slug', 'products.status', 'products.product_category_id', 'products.product_brand_id', 'products.variation_price')->with('brand', 'variations')->where(function ($query) use ($request, $categories) {
+            $productCategory = Product::select('products.id', 'products.name', 'products.sku', 'products.slug', 'products.status', 'products.product_category_id', 'products.product_brand_id', 'products.selling_price', 'products.variation_price')->with('brand', 'variations')->where(function ($query) use ($request, $categories) {
                 if (count($categories)) {
                     $i = 0;
                     foreach ($categories as $category) {
@@ -594,13 +594,18 @@ public function mostPopularProducts(PaginateRequest $request)
             $perPage     = $request->post('per_page', 30);
             $orderColumn = 'products.name';
             $orderType   = 'asc';
+            $priceOrderRaw = null;
+            
             if ($request->post('sort_by') == 'newest') {
-                $orderColumn = 'id';
+                $orderColumn = 'products.id';
                 $orderType   = 'desc';
             } else if ($request->post('sort_by') == 'price_low_to_high') {
-                $orderColumn = 'products.variation_price';
+                // استخدام selling_price إذا كان variation_price = 0
+                $priceOrderRaw = \DB::raw('COALESCE(NULLIF(products.variation_price, 0), products.selling_price)');
+                $orderType   = 'asc';
             } else if ($request->post('sort_by') == 'price_high_to_low') {
-                $orderColumn = 'products.variation_price';
+                // استخدام selling_price إذا كان variation_price = 0
+                $priceOrderRaw = \DB::raw('COALESCE(NULLIF(products.variation_price, 0), products.selling_price)');
                 $orderType   = 'desc';
             } else if ($request->post('sort_by') == 'top_rated') {
                 $orderColumn = 'rating_star';
@@ -670,11 +675,18 @@ public function mostPopularProducts(PaginateRequest $request)
                             }
                         }
                     }
-                })->orderBy($orderColumn, $orderType)->where(function ($query) use ($request) {
-                    if ($request->min_price >= 0 && $request->max_price > 0) {
-                        $query->whereBetween('variation_price', [$request->min_price, $request->max_price]);
-                    }
-                })->paginate($perPage);
+                })
+                ->when($priceOrderRaw !== null, function ($query) use ($priceOrderRaw, $orderType) {
+                    return $query->orderBy($priceOrderRaw, $orderType);
+                }, function ($query) use ($orderColumn, $orderType) {
+                    return $query->orderBy($orderColumn, $orderType);
+                })
+                ->when($request->min_price >= 0 && $request->max_price > 0, function ($query) use ($request) {
+                    // فلترة حسب السعر الفعلي (variation_price أو selling_price)
+                    $query->whereRaw('COALESCE(NULLIF(products.variation_price, 0), products.selling_price) BETWEEN ? AND ?', 
+                        [$request->min_price, $request->max_price]);
+                })
+                ->paginate($perPage);
 
             $variations = $productCategory->map(function ($query) {
                 return $query->variations;
@@ -714,13 +726,25 @@ public function mostPopularProducts(PaginateRequest $request)
                 }
             }
 
+            // حساب أقل وأعلى سعر فعلي من المنتجات
+            $prices = $productCategory->map(function ($product) {
+                // استخدام variation_price إذا كان أكبر من 0، وإلا selling_price
+                return $product->variation_price > 0 ? $product->variation_price : $product->selling_price;
+            })->filter(function ($price) {
+                return $price > 0; // استبعاد المنتجات بسعر 0
+            });
+            
+            $minPrice = $prices->min() ?? 0;
+            $maxPrice = $prices->max() ?? 0;
+            
             return collect([
                 'products'   => $products,
                 'brands'     => $productCategory->map(function ($query) {
                     return $query->brand;
                 })->whereNotNull('id')->unique('id')->values()->all(),
                 'variations' => $variationArray,
-                'max_price'  => ceil($productCategory->max('variation_price') + 50),
+                'min_price'  => floor($minPrice),
+                'max_price'  => ceil($maxPrice),
             ]);
         } catch (Exception $exception) {
             Log::info($exception->getMessage());

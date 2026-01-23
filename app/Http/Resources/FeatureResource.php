@@ -17,6 +17,7 @@ class FeatureResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'icon' => $this->icon,
+            'link' => $this->link,
             'sort_order' => $this->sort_order,
             'status' => $this->status,
             'image' => $this->getFirstMediaUrl('feature'),

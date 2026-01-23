@@ -324,8 +324,10 @@ export default {
 
             this.loading.isActive = true;
             this.$store.dispatch("frontendProduct/categoryWiseProducts", this.productSearchForm).then(res => {
-                this.productPrice.range = [0, res.data.data.max_price];
-                this.maxRange = res.data.data.max_price;
+                const minPrice = res.data.data.min_price || 0;
+                const maxPrice = res.data.data.max_price || 0;
+                this.productPrice.range = [minPrice, maxPrice];
+                this.maxRange = maxPrice;
                 this.loading.isActive = false;
             }).catch((err) => {
                 this.loading.isActive = false;

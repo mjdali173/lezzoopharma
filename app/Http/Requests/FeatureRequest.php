@@ -23,6 +23,7 @@ class FeatureRequest extends FormRequest
             'title' => ['required', 'string', 'max:190'],
             'description' => ['nullable', 'string', 'max:900'],
             'icon' => ['nullable', 'string', 'max:190'],
+            'link' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'status' => ['required', 'numeric', 'max:24'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048']

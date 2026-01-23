@@ -27,6 +27,14 @@
                             <small class="text-xs text-gray-500 mt-1">{{ $t("label.icon_hint") }}</small>
                         </div>
 
+                        <div class="form-col-12">
+                            <label for="link" class="db-field-title">{{ $t("label.link") }} ({{ $t("label.optional") }})</label>
+                            <input v-model="props.form.link" v-bind:class="errors.link ? 'invalid' : ''" type="text"
+                                id="link" class="db-field-control" placeholder="https://example.com or /products">
+                            <small class="db-field-alert" v-if="errors.link">{{ errors.link[0] }}</small>
+                            <small class="text-xs text-gray-500 mt-1">{{ $t("label.link_hint") }}</small>
+                        </div>
+
                         <div class="form-col-12 sm:form-col-6">
                             <label class="db-field-title required" for="active">{{ $t('label.status') }}</label>
                             <div class="db-field-radio-group">
@@ -135,6 +143,7 @@ export default {
                 title: "",
                 description: "",
                 icon: "",
+                link: "",
                 sort_order: 0,
                 status: statusEnum.ACTIVE,
             };
@@ -149,6 +158,7 @@ export default {
                 fd.append("title", this.props.form.title);
                 fd.append("description", this.props.form.description);
                 fd.append("icon", this.props.form.icon);
+                fd.append("link", this.props.form.link || "");
                 fd.append("sort_order", this.props.form.sort_order);
                 fd.append("status", this.props.form.status);
                 if (this.image) {
@@ -167,6 +177,7 @@ export default {
                         title: "",
                         description: "",
                         icon: "",
+                        link: "",
                         sort_order: 0,
                         status: statusEnum.ACTIVE,
                     };

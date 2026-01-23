@@ -4,7 +4,6 @@ namespace App\Imports;
 
 use App\Models\Product;
 use App\Models\ProductCategory;
-use App\Models\ProductBrand;
 use App\Models\Barcode;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -14,11 +13,11 @@ class CsvStreamProductImport
 {
     private $categoryCache = [];
     private $categoryStatusCache = [];
-    private $brandCache = [];
     private $usedSlugs = []; // Track slugs used in this import session
     private $rowCount = 0;
     private $chunkSize = 500;
     private $defaultBarcodeId = null;
+    private $categoryProductsStatus = []; // لتخزين حالة كل منتج لكل كاتيغوري
 
     public function importFromFile(string $filePath)
     {
@@ -62,11 +61,13 @@ class CsvStreamProductImport
         }
 
         fclose($handle);
+
+        // بعد الانتهاء من جميع الصفوف، تحديث حالة الكاتيغوري
+        $this->finalizeCategoryStatus();
     }
 
     private function processRows(array $rows)
     {
-        // استخدام transaction لتحسين الأداء
         DB::transaction(function () use ($rows) {
             foreach ($rows as $row) {
                 $this->processSingleRow($row);
@@ -83,9 +84,9 @@ class CsvStreamProductImport
             }
 
             /*
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             | CATEGORY
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             */
             $catName = trim($row['product_category_name'] ?? 'Uncategorized');
             $catKey  = mb_strtolower($catName);
@@ -108,36 +109,20 @@ class CsvStreamProductImport
                 $this->categoryStatusCache[$catKey] = $category->status;
             }
 
-            // حالة الكاتيغوري مطابقة للملف - تحديث فقط إذا تغيرت
-            $incomingStatus   = (int)($row['product_category_status'] ?? 0);
-            $incomingDbStatus = $incomingStatus === 1 ? 5 : 10;
-
-            if ($this->categoryStatusCache[$catKey] !== $incomingDbStatus) {
-                ProductCategory::where('id', $this->categoryCache[$catKey])
-                    ->update(['status' => $incomingDbStatus]);
-                $this->categoryStatusCache[$catKey] = $incomingDbStatus;
-            }
-
             /*
-            |--------------------------------------------------------------------------
-            | BRAND (استخدام نفس اسم الكاتيغوري)
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
+            | BRAND
+            |----------------------------------------------------------------------
+            |
+            | لا نقوم بإنشاء أو تحديث البراند أثناء الاستيراد
             */
-            if (!isset($this->brandCache[$catKey])) {
-                $brand = ProductBrand::firstOrCreate(
-                    ['slug' => Str::slug($catName)],
-                    [
-                        'name' => $catName,
-                        'status' => 5
-                    ]
-                );
-                $this->brandCache[$catKey] = $brand->id;
-            }
+            $existingProduct = Product::where('sku', $sku)->first();
+            $productBrandId = $existingProduct ? $existingProduct->product_brand_id : null;
 
             /*
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             | BARCODE
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             */
             $barcodeValue = trim($row['barcode'] ?? '');
             $barcodeId = null;
@@ -148,7 +133,6 @@ class CsvStreamProductImport
             }
 
             if (!$barcodeId) {
-                // Cache default barcode ID
                 if ($this->defaultBarcodeId === null) {
                     $this->defaultBarcodeId = Barcode::value('id');
                 }
@@ -161,31 +145,31 @@ class CsvStreamProductImport
             }
 
             /*
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             | PRODUCT STATUS
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             */
             $productStatus = (int)($row['product_status'] ?? 0);
             $status = $productStatus === 1 ? 5 : 10;
 
+            // سجل حالة المنتج لكل كاتيغوري
+            $this->categoryProductsStatus[$catKey][] = $status;
+
             /*
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             | DISCOUNT & FLASH SALE (OFFER)
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             */
             $originalPrice = (float)($row['product_price'] ?? 0);
             $discountPrice = (float)($row['product_discount'] ?? 0);
             
-            // حساب نسبة الخصم المئوية
             $discountPercentage = 0;
             $addToFlashSale = 10; // NO
             $offerStartDate = null;
             $offerEndDate = null;
             
             if ($discountPrice > 0 && $discountPrice < $originalPrice && $originalPrice > 0) {
-                // الفرق بين السعرين
                 $difference = $originalPrice - $discountPrice;
-                // النسبة المئوية = (الفرق / السعر الأصلي) × 100
                 $discountPercentage = round(($difference / $originalPrice) * 100, 4);
                 
                 $addToFlashSale = 5; // YES
@@ -194,9 +178,9 @@ class CsvStreamProductImport
             }
 
             /*
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             | UPSERT PRODUCT
-            |--------------------------------------------------------------------------
+            |----------------------------------------------------------------------
             */
             Product::updateOrCreate(
                 ['sku' => $sku],
@@ -205,7 +189,7 @@ class CsvStreamProductImport
                     'slug' => $this->uniqueProductSlug($row['en_name'] ?? $sku),
                     'description' => trim(($row['en_desc'] ?? '') ),
                     'product_category_id' => $this->categoryCache[$catKey],
-                    'product_brand_id' => $this->brandCache[$catKey],
+                    'product_brand_id' => $productBrandId,
                     'barcode_id' => $barcodeId,
                     'buying_price' => $originalPrice,
                     'selling_price' => $originalPrice,
@@ -228,11 +212,23 @@ class CsvStreamProductImport
         }
     }
 
+    private function finalizeCategoryStatus()
+    {
+        foreach ($this->categoryProductsStatus as $catKey => $statuses) {
+            // إذا أي منتج ON => الكاتيغوري ON، وإلا OFF
+            $finalStatus = in_array(5, $statuses) ? 5 : 10;
+
+            ProductCategory::where('id', $this->categoryCache[$catKey])
+                ->update(['status' => $finalStatus]);
+
+            $this->categoryStatusCache[$catKey] = $finalStatus;
+        }
+    }
+
     private function uniqueProductSlug(string $name): string
     {
         $base = Str::slug($name);
         
-        // Truncate to max 180 characters to leave room for numeric suffix
         if (strlen($base) > 180) {
             $base = substr($base, 0, 180);
         }
@@ -240,18 +236,14 @@ class CsvStreamProductImport
         $slug = $base;
         $i = 1;
         
-        // Check both database and session cache
         while (Product::where('slug', $slug)->exists() || in_array($slug, $this->usedSlugs)) {
             $slug = $base . '-' . $i++;
-            
-            // Ensure final slug never exceeds 255 chars
             if (strlen($slug) > 250) {
                 $base = substr($base, 0, 180 - strlen((string)$i));
                 $slug = $base . '-' . $i;
             }
         }
         
-        // Mark this slug as used in this session
         $this->usedSlugs[] = $slug;
         return $slug;
     }

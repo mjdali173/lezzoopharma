@@ -93,6 +93,7 @@ export default {
                     title: "",
                     description: "",
                     icon: "",
+                    link: "",
                     sort_order: 0,
                     status: statusEnum.ACTIVE,
                 },
