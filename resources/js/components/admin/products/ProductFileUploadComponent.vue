@@ -12,9 +12,9 @@
                     <div class="form-row">
                         <div class="form-col-12">
                             <label class="db-field-title required">{{ $t("label.upload_file") }} ({{
-                                $t("label.xlsx") }})</label>
+                                $t("label.csv") }})</label>
                             <input @change="changeFile" v-bind:class="errors.file ? 'invalid' : ''" id="file"
-                                type="file" class="db-field-control" ref="fileProperty" accept=".xlsx, .xls" />
+                                type="file" class="db-field-control" ref="fileProperty" accept=".csv" />
                             <small class="db-field-alert" v-if="errors.file">{{ errors.file[0] }}</small>
                         </div>
 
@@ -75,10 +75,15 @@ export default {
         },
         save: function () {
             try {
-                const fd = new FormData();
-                if (this.file) {
-                    fd.append('file', this.file);
+                // التحقق من وجود الملف أولاً
+                if (!this.file) {
+                    this.errors = { file: [this.$t('message.please_select_file')] };
+                    return;
                 }
+
+                const fd = new FormData();
+                fd.append('file', this.file);
+                
                 this.loading.isActive = true;
                 this.$store.dispatch('product/import', {
                     form: fd,
@@ -94,7 +99,10 @@ export default {
                     this.$refs.fileProperty.value = null;
                 }).catch((err) => {
                     this.loading.isActive = false;
-                    this.errors = err.response.data.errors;
+                    this.errors = err.response.data.errors || {};
+                    if (err.response?.data?.message) {
+                        alertService.error(err.response.data.message);
+                    }
                 });
             } catch (err) {
                 this.loading.isActive = false;

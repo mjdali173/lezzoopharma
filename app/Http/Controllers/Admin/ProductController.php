@@ -189,13 +189,27 @@ class ProductController extends AdminController implements HasMiddleware
     public function import(ImportFileRequest $request)
 {
     try {
-        $folder = storage_path('app/Imports');
-        if (!file_exists($folder)) mkdir($folder, 0755, true);
+        // Log للتأكد من استقبال الطلب
+        \Log::info('Import request received', [
+            'has_file' => $request->hasFile('file'),
+            'file_info' => $request->file('file') ? [
+                'original_name' => $request->file('file')->getClientOriginalName(),
+                'mime_type' => $request->file('file')->getMimeType(),
+                'size' => $request->file('file')->getSize()
+            ] : null
+        ]);
 
-        $fileName = 'product_import.csv'; // دائمًا نفس الاسم
+        $folder = storage_path('app/Imports');
+        if (!file_exists($folder)) {
+            mkdir($folder, 0755, true);
+        }
+
+        $fileName = 'product_import.csv';
         $filePath = $folder . '/' . $fileName;
 
         $request->file('file')->move($folder, $fileName);
+
+        \Log::info('File moved successfully', ['path' => $filePath]);
 
         $importer = new \App\Imports\CsvStreamProductImport();
         $importer->importFromFile($filePath);
@@ -203,9 +217,14 @@ class ProductController extends AdminController implements HasMiddleware
         return response([
             'status' => true,
             'message' => 'Import completed successfully.'
-        ], 202);
+        ], 200);
 
     } catch (\Exception $e) {
+        \Log::error('Import failed', [
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ]);
+        
         return response([
             'status' => false,
             'message' => $e->getMessage()
