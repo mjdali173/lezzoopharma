@@ -48,6 +48,15 @@
                     </div>
 
                     <div class="form-col-12">
+                        <label for="link" class="db-field-title">{{ $t("label.link") }}</label>
+                        <input v-model="props.form.link" v-bind:class="errors.link ? 'invalid' : ''" type="url" id="link"
+                            class="db-field-control" placeholder="https://example.com" />
+                        <small class="db-field-alert" v-if="errors.link">{{
+                            errors.link[0]
+                        }}</small>
+                    </div>
+
+                    <div class="form-col-12">
                         <div class="flex flex-wrap gap-3 mt-4">
                             <button type="submit" class="db-btn py-2 text-white bg-primary">
                                 <i class="lab lab-fill-save"></i>
@@ -111,6 +120,7 @@ export default {
             this.$props.props.form = {
                 name: "",
                 status: statusEnum.ACTIVE,
+                link: "",
             };
         },
 
@@ -133,6 +143,7 @@ export default {
                         this.props.form = {
                             name: "",
                             status: statusEnum.ACTIVE,
+                            link: "",
                         };
                         this.errors = {};
                     })

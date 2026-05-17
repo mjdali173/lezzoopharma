@@ -19,6 +19,7 @@ class ProductSectionDetailsResource extends JsonResource
             'id'       => $this->id,
             'name'     => $this->name,
             'slug'     => $this->slug,
+            'link'     => $this->link,
             'status'   => $this->status,
             'products' => SimpleProductResource::collection($this->products),
         ];

@@ -36,7 +36,7 @@
                                     class="lab-line-circle-cross text-lg text-[#E93C3C]"></button>
                             </div>
 
-                            <div class="filter-group border-b border-gray-100">
+                            <div  class="filter-group border-b border-gray-100">
                                 <button :key="'eventSortBy'" @click.prevent="colspanHideShow($event, 'sortBy')"
                                     type="button"
                                     class="filter-btn active group flex items-center justify-between w-full py-5 px-4 ltr:md:pl-0 rtl:pr-0">
@@ -93,7 +93,7 @@
                                 </div>
                             </div>
 
-                            <div class="filter-group border-b border-gray-100">
+                            <div v-if="false" class="filter-group border-b border-gray-100">
                                 <button :key="'eventFilterPrice'"
                                     @click.prevent="colspanHideShow($event, 'filterPrice')" type="button"
                                     class="filter-btn active group flex items-center justify-between w-full py-5 px-4 ltr:md:pl-0 rtl:pr-0">

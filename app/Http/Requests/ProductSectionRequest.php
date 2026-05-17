@@ -32,6 +32,7 @@ class ProductSectionRequest extends FormRequest
                 Rule::unique("product_sections", "name")->ignore($this->route('productSection.id'))
             ],
             'status'      => ['required', 'numeric', 'max:24'],
+            'link'        => ['nullable', 'string', 'max:500', 'url'],
         ];
     }
 }

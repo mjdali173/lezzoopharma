@@ -8,6 +8,7 @@ use App\Models\Tax;
 use App\Enums\Status;
 use App\Models\Stock;
 use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\Purchase;
 use App\Models\StockTax;
 use App\Enums\PurchaseStatus;
@@ -140,6 +141,131 @@ class PurchaseService
                     $this->purchase->addMediaFromRequest('file')->toMediaCollection('purchase');
                 }
             });
+            return $this->purchase;
+        } catch (Exception $exception) {
+            Log::info($exception->getMessage());
+            DB::rollBack();
+            throw new Exception(QueryExceptionLibrary::message($exception), 422);
+        }
+    }
+
+    /**
+     * Create a purchase invoice with all products and quantity 100 for each item.
+     *
+     * @throws Exception
+     */
+    public function createAllProductsPurchase(): object
+    {
+        try {
+            DB::transaction(function () {
+                $supplier = Supplier::query()->orderBy('id')->first();
+                if (!$supplier) {
+                    throw new Exception('No supplier found. Please create a supplier first.');
+                }
+
+                $products = Product::query()
+                    ->select('id', 'name', 'buying_price', 'sku')
+                    ->with('productTaxes')
+                    ->orderBy('id')
+                    ->get();
+
+                if ($products->isEmpty()) {
+                    throw new Exception('No products found to create purchase invoice.');
+                }
+
+                $quantityPerProduct = 100;
+                $taxes = Tax::all()->keyBy('id');
+                $referenceNo = 'AUTO-' . now()->format('YmdHis');
+
+                $subtotal = 0;
+                $totalTax = 0;
+                $total = 0;
+                $preparedProducts = [];
+
+                foreach ($products as $product) {
+                    $price = (float) $product->buying_price;
+                    $productTaxIds = $product->productTaxes->pluck('tax_id')->toArray();
+                    $itemTax = 0;
+
+                    foreach ($productTaxIds as $taxId) {
+                        if (isset($taxes[$taxId])) {
+                            $itemTax += (($price * $taxes[$taxId]->tax_rate) / 100) * $quantityPerProduct;
+                        }
+                    }
+
+                    $itemSubtotal = $price * $quantityPerProduct;
+                    $itemTotal = $itemSubtotal + $itemTax;
+
+                    $subtotal += $itemSubtotal;
+                    $totalTax += $itemTax;
+                    $total += $itemTotal;
+
+                    $preparedProducts[] = [
+                        'product_id'      => $product->id,
+                        'item_id'         => $product->id,
+                        'variation_names' => '',
+                        'sku'             => $product->sku,
+                        'price'           => $price,
+                        'quantity'        => $quantityPerProduct,
+                        'total_discount'  => 0,
+                        'total_tax'       => $itemTax,
+                        'subtotal'        => $itemSubtotal,
+                        'total'           => $itemTotal,
+                        'tax_id'          => $productTaxIds,
+                        'is_variation'    => false,
+                    ];
+                }
+
+                $this->purchase = Purchase::create([
+                    'supplier_id'    => $supplier->id,
+                    'date'           => now()->format('Y-m-d H:i:s'),
+                    'reference_no'   => $referenceNo,
+                    'subtotal'       => $subtotal,
+                    'tax'            => $totalTax,
+                    'discount'       => 0,
+                    'total'          => $total,
+                    'note'           => 'Auto-generated purchase with quantity 100 for all products.',
+                    'status'         => PurchaseStatus::RECEIVED,
+                    'payment_status' => PurchasePaymentStatus::PENDING,
+                ]);
+
+                foreach ($preparedProducts as $product) {
+                    $stock = Stock::create([
+                        'model_type'      => Purchase::class,
+                        'model_id'        => $this->purchase->id,
+                        'item_type'       => Product::class,
+                        'item_id'         => $product['item_id'],
+                        'variation_names' => $product['variation_names'],
+                        'product_id'      => $product['product_id'],
+                        'price'           => $product['price'],
+                        'quantity'        => $product['quantity'],
+                        'discount'        => $product['total_discount'],
+                        'tax'             => $product['total_tax'],
+                        'subtotal'        => $product['subtotal'],
+                        'total'           => $product['total'],
+                        'sku'             => $product['sku'],
+                        'status'          => Status::ACTIVE,
+                    ]);
+
+                    if (count($product['tax_id']) > 0) {
+                        foreach ($product['tax_id'] as $taxId) {
+                            if (isset($taxes[$taxId])) {
+                                $tax = $taxes[$taxId];
+                                StockTax::create([
+                                    'stock_id'   => $stock->id,
+                                    'product_id' => $product['product_id'],
+                                    'tax_id'     => $tax->id,
+                                    'name'       => $tax->name,
+                                    'code'       => $tax->code,
+                                    'tax_rate'   => $tax->tax_rate,
+                                    'tax_amount' => ($tax->tax_rate * ($product['price'] * $product['quantity'])) / 100,
+                                ]);
+                            }
+                        }
+                    }
+                }
+            });
+
             return $this->purchase;
         } catch (Exception $exception) {
             Log::info($exception->getMessage());

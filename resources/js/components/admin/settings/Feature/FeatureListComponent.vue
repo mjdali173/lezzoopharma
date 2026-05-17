@@ -33,7 +33,9 @@
                             <span :class="statusClass(feature.status)">{{ enums.statusEnumArray[feature.status] }}</span>
                         </td>
                         <td class="db-table-body-td">
-                            <SmIconViewComponent :link="'admin.settings.feature.show'" :id="feature.id" />
+                            <a href="javascript:void(0)" @click="editFeature(feature.id)" title="Edit" class="db-table-action" style="cursor: pointer;">
+                                <i class="fa-solid fa-pencil" style="font-size: 16px;"></i>
+                            </a>
                             <SmIconDeleteComponent @click="destroy(feature.id)" />
                         </td>
                     </tr>
@@ -161,6 +163,12 @@ export default {
                 }
             }).catch((err) => {
                 this.loading.isActive = false;
+            });
+        },
+        editFeature: function (id) {
+            this.$router.push({
+                name: 'admin.settings.feature.show',
+                params: { id: id }
             });
         },
     },

@@ -19,6 +19,11 @@
                         <i class="lab lab-line-add-circle"></i>
                         <span>{{ $t('button.add_purchase') }}</span>
                     </router-link>
+                    <button v-if="permissionChecker('purchase_create')" type="button" @click="createAllProductsPurchase"
+                        class="db-btn h-[37px] text-white bg-green-600">
+                        <i class="lab lab-line-magic"></i>
+                        <span>فاتورة لكل المنتجات (100)</span>
+                    </button>
                 </div>
             </div>
             <div class="table-filter-div" id="purchaselist-filter">
@@ -368,6 +373,18 @@ export default {
                 }
             }).catch((err) => {
                 this.loading.isActive = false;
+            });
+        },
+        createAllProductsPurchase: function () {
+            this.loading.isActive = true;
+            this.$store.dispatch('purchase/createAllProductsPurchase', {
+                search: this.props.search
+            }).then(() => {
+                this.loading.isActive = false;
+                alertService.successFlip(0, this.$t('menu.purchase'));
+            }).catch((err) => {
+                this.loading.isActive = false;
+                alertService.error(err.response?.data?.message || this.$t('message.something_wrong'));
             });
         },
         clear: function () {

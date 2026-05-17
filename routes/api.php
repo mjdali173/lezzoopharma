@@ -650,6 +650,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum'])->group(func
     Route::prefix('purchase')->name('purchase.')->group(function () {
         Route::get('/', [PurchaseController::class, 'index']);
         Route::post('/', [PurchaseController::class, 'store']);
+        Route::post('/create-all-products', [PurchaseController::class, 'createAllProductsPurchase']);
         Route::get('/show/{purchase}', [PurchaseController::class, 'show']);
         Route::get('/edit/{purchase}', [PurchaseController::class, 'edit']);
         Route::match(['post', 'put', 'patch'], '/update/{purchase}', [PurchaseController::class, 'update']);

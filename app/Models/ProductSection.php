@@ -11,12 +11,13 @@ class ProductSection extends Model
     use HasFactory;
 
     protected $table = "product_sections";
-    protected $fillable = ['name', 'slug', 'status'];
+    protected $fillable = ['name', 'slug', 'status', 'link'];
     protected $casts = [
         'id'         => 'integer',
         'name'       => 'string',
         'slug'       => 'string',
         'status'     => 'integer',
+        'link'       => 'string',
     ];
 
     public function scopeActive($query, $col = 'status')

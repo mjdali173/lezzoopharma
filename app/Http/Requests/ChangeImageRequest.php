@@ -24,7 +24,12 @@ class ChangeImageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048']
+            'image' => [
+                'required',
+                'file',
+                'mimetypes:image/jpeg,image/png,image/webp,image/gif,image/bmp,image/svg+xml,image/avif,image/tiff,image/heic,image/heif,image/x-icon',
+                'max:5120'
+            ]
         ];
     }
 }

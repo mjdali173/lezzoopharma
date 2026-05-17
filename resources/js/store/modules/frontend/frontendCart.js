@@ -84,27 +84,17 @@ export const frontendCart = {
                 if (Object.keys(payload).length > 0) {
                     let isNew = false;
                     let productMatch = false;
-                    if (context.state.lists.length === 0) {
+                    const itemQuantity = Number(payload.quantity) || 0;
+                const itemStock = payload.stock !== undefined && payload.stock !== null ? Number(payload.stock) || 0 : 0;
+                const itemMaxQty = payload.maximum_purchase_quantity !== undefined && payload.maximum_purchase_quantity !== null ? Number(payload.maximum_purchase_quantity) || 0 : 0;
+
+                if (context.state.lists.length === 0) {
                         isNew = true;
                     } else {
                         _.forEach(context.state.lists, (list, listKey) => {
                             if (list.product_id === payload.product_id && list.variation_id === payload.variation_id) {
                                 productMatch = true;
-                                if ((payload.quantity + list.quantity) <= list.stock) {
-                                    if ((payload.quantity + list.quantity) <= list.maximum_purchase_quantity) {
-                                        context.state.lists[listKey].quantity += payload.quantity;
-                                    } else {
-                                        reject({
-                                            message: "maximum_quantity",
-                                            status: false
-                                        });
-                                    }
-                                } else {
-                                    reject({
-                                        message: "stockOut",
-                                        status: false
-                                    });
-                                }
+                                context.state.lists[listKey].quantity = Number(context.state.lists[listKey].quantity) + itemQuantity;
                             }
                         });
 
@@ -122,18 +112,18 @@ export const frontendCart = {
                             variation_names: payload.variation_names,
                             variation_id: payload.variation_id,
                             sku: payload.sku,
-                            stock: payload.stock,
+                            stock: itemStock,
                             taxes: payload.taxes,
                             shipping: payload.shipping,
-                            quantity: payload.quantity,
-                            discount: payload.discount,
-                            price: payload.price,
-                            old_price: payload.old_price,
+                            quantity: itemQuantity,
+                            discount: Number(payload.discount) || 0,
+                            price: Number(payload.price) || 0,
+                            old_price: Number(payload.old_price) || 0,
                             total_tax: 0,
                             subtotal: 0,
                             total: 0,
-                            total_price: payload.total_price,
-                            maximum_purchase_quantity: payload.maximum_purchase_quantity
+                            total_price: Number(payload.total_price) || 0,
+                            maximum_purchase_quantity: itemMaxQty
                         });
                         isNew = false;
                     }
@@ -242,17 +232,22 @@ export const frontendCart = {
             }
         },
         quantity: function (state, payload) {
-            if (payload.status === "increment") {
-                state.lists[payload.id].quantity++;
-            } else if (payload.status === "decrement") {
-                if (state.lists[payload.id].quantity !== 1) {
-                    state.lists[payload.id].quantity--;
-                }
-            } else {
-                state.lists[payload.id].quantity = payload.status;
+            const currentIndex = payload.id;
+            const currentItem = state.lists[currentIndex];
+            if (!currentItem) {
+                return;
             }
 
-            state.lists[payload.id].total_price = state.lists[payload.id].price * state.lists[payload.id].quantity;
+            if (payload.status === "increment") {
+                currentItem.quantity = Number(currentItem.quantity) + 1;
+            } else if (payload.status === "decrement") {
+                const decremented = Number(currentItem.quantity) - 1;
+                currentItem.quantity = decremented > 0 ? decremented : 1;
+            } else {
+                currentItem.quantity = Number(payload.status) > 0 ? Number(payload.status) : 1;
+            }
+
+            currentItem.total_price = Number(currentItem.price || 0) * Number(currentItem.quantity || 0);
         },
         remove: function (state, payload) {
             state.lists.splice(payload.id, 1);

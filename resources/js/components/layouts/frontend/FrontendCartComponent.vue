@@ -14,7 +14,7 @@
             </div>
 
             <ul v-if="carts.length > 0" class="px-4 pt-4 pb-10 sm:pb-4 sm:h-[calc(100vh_-_218px)] sm:overflow-y-auto">
-                <li v-for="(cart, index) in carts"
+                <li v-for="(cart, index) in carts" :key="cart.product_id + '-' + (cart.variation_id || 0)"
                     class="flex items-start gap-3 pb-4 mb-4 border-b last:mb-0 last:pb-0 last:border-none border-gray-100">
                     <img :src="cart.image" alt="products" class="w-28 rounded-lg flex-shrink-0" />
 
@@ -44,7 +44,8 @@
                                     type="number" v-model="cart.quantity"
                                     class="text-center w-full h-5 text-sm font-medium">
                                 <button
-                                    :class="cart.quantity >= cart.stock ? 'cursor-not-allowed' : cart.quantity >= cart.maximum_purchase_quantity ? 'cursor-not-allowed' : ''"
+                                    :disabled="(parseNumber(cart.stock) > 0 && cart.quantity >= parseNumber(cart.stock)) || (parseNumber(cart.maximum_purchase_quantity) > 0 && cart.quantity >= parseNumber(cart.maximum_purchase_quantity))"
+                                    :class="(parseNumber(cart.stock) > 0 && cart.quantity >= parseNumber(cart.stock)) || (parseNumber(cart.maximum_purchase_quantity) > 0 && cart.quantity >= parseNumber(cart.maximum_purchase_quantity)) ? 'cursor-not-allowed' : ''"
                                     @click.prevent="quantityIncrement(index, cart)" type="button"
                                     class="lab-fill-circle-plus text-lg leading-none transition-all duration-300 hover:text-primary"></button>
                             </div>
@@ -118,42 +119,54 @@ export default {
         onlyNumber: function (e) {
             return appService.onlyNumber(e);
         },
+        parseNumber: function (value) {
+            return appService.parseNumber(value);
+        },
         currencyFormat(amount, decimal, currency, position) {
             return appService.currencyFormat(amount, decimal, currency, position);
         },
         quantityUp: function (id, product, e) {
-            let quantity = e.target.value;
-
-            if (quantity === 0) {
-                quantity = 1;
-            }
-            if (quantity > product.stock) {
-                quantity = product.stock
-            }
-            if (quantity > product.maximum_purchase_quantity) {
-                alertService.error(this.$t('message.purchase_limit_exceeded'));
-                quantity = product.maximum_purchase_quantity
-            }
-            this.$store.dispatch('frontendCart/quantity', { id: id, status: quantity }).then().catch();
-        },
-        quantityIncrement: function (id, product) {
-            let quantity = product.quantity;
-            quantity++;
+            let quantity = this.parseNumber(e.target.value);
             if (quantity <= 0) {
                 quantity = 1;
             }
 
-            if (quantity > product.stock) {
-                quantity--;
+            const stock = this.parseNumber(product.stock);
+            const max = this.parseNumber(product.maximum_purchase_quantity);
+            if (stock > 0 && quantity > stock) {
+                quantity = stock;
             }
-            if (quantity > product.maximum_purchase_quantity) {
-                quantity--;
+            if (max > 0 && quantity > max) {
+                alertService.error(this.$t('message.purchase_limit_exceeded'));
+                quantity = max;
+            }
+            this.$store.dispatch('frontendCart/quantity', { id: id, status: quantity }).then().catch();
+        },
+        quantityIncrement: function (id, product) {
+            const stock = this.parseNumber(product.stock);
+            const max = this.parseNumber(product.maximum_purchase_quantity);
+            const currentQuantity = this.parseNumber(product.quantity);
+            const isAtStockLimit = stock > 0 && currentQuantity >= stock;
+            const isAtMaxLimit = max > 0 && currentQuantity >= max;
+            if (isAtStockLimit || isAtMaxLimit) {
+                return;
+            }
+
+            let quantity = currentQuantity + 1;
+            if (quantity <= 0) {
+                quantity = 1;
+            }
+
+            if (stock > 0 && quantity > stock) {
+                quantity = stock;
+            }
+            if (max > 0 && quantity > max) {
+                quantity = max;
             }
             this.$store.dispatch('frontendCart/quantity', { id: id, status: quantity }).then().catch();
         },
         quantityDecrement: function (id, product) {
-            let quantity = product.quantity;
-            quantity--;
+            let quantity = this.parseNumber(product.quantity) - 1;
             if (quantity <= 0) {
                 quantity = 1;
             }

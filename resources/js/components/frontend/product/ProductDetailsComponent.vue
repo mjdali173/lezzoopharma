@@ -136,7 +136,7 @@
                                 {{ $t('label.details') }}
                             </button>
 
-                            <button type="button"
+                            <button v-if="false" type="button"
                                 @click.prevent="multiTargets($event, 'tab-btn', 'tab-div', 'tab_videos')"
                                 class="tab-btn text-sm sm:text-base font-bold leading-5 capitalize py-2 sm:py-3.5 px-5 sm:px-8 rounded-full border border-[#D9DBE9]">
                                 {{ $t('label.videos') }}
@@ -161,7 +161,7 @@
                             <div class="text-description" v-html="product.details"></div>
                         </div>
 
-                        <div id="tab_videos" class="tab-div p-4 sm:p-8 sm:pt-6 border-t border-[#D9DBE9]">
+                        <div v-if="false" id="tab_videos" class="tab-div p-4 sm:p-8 sm:pt-6 border-t border-[#D9DBE9]">
                             <h3 class="capitalize text-2xl sm:text-3xl font-bold mb-4">
                                 {{ $t('label.product_videos') }}
                             </h3>

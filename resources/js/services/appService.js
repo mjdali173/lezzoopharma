@@ -31,11 +31,36 @@ export default {
     },
 
     currencyFormat(amount, decimal, currency, position) {
+        const formattedAmount = parseFloat(amount).toFixed(decimal);
+        // استخدام toLocaleString لإضافة فاصل بين الأرقام
+        const parts = formattedAmount.split('.');
+        const integerPart = parseInt(parts[0]).toLocaleString('en-US');
+        const decimalPart = parts[1] || '';
+        const finalAmount = decimalPart ? integerPart + '.' + decimalPart : integerPart;
+        
         if (position === currencyPositionEnum.LEFT) {
-            return currency + parseFloat(amount).toFixed(decimal);
+            return currency + ' ' + finalAmount;
         } else {
-            return parseFloat(amount).toFixed(decimal) + currency;
+            return finalAmount + ' ' + currency;
         }
+    },
+
+    parseNumber(value) {
+        if (value === null || value === undefined || value === '') {
+            return 0;
+        }
+        if (typeof value === 'number' && !isNaN(value)) {
+            return value;
+        }
+
+        const arabicDigits = {
+            '٠': '0','١': '1','٢': '2','٣': '3','٤': '4','٥': '5','٦': '6','٧': '7','٨': '8','٩': '9'
+        };
+
+        let normalized = String(value).trim().replace(/[٠-٩]/g, (digit) => arabicDigits[digit]);
+        normalized = normalized.replace(/[^0-9.\-]/g, '');
+        const parsed = parseFloat(normalized);
+        return isNaN(parsed) ? 0 : parsed;
     },
 
     floatFormat(amount, decimal = 2) {

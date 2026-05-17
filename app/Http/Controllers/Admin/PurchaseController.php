@@ -38,6 +38,7 @@ class PurchaseController extends AdminController implements HasMiddleware
             new Middleware('permission:purchase', only: ['export']),
             new Middleware('permission:purchase', only: ['downloadAttachment']),
             new Middleware('permission:purchase_create', only: ['store']),
+            new Middleware('permission:purchase_create', only: ['createAllProductsPurchase']),
             new Middleware('permission:purchase_edit', only: ['edit']),
             new Middleware('permission:purchase_edit', only: ['update']),
             new Middleware('permission:purchase_delete', only: ['destroy']),
@@ -58,6 +59,15 @@ class PurchaseController extends AdminController implements HasMiddleware
     {
         try {
             return new PurchaseResource($this->purchaseService->store($request));
+        } catch (Exception $exception) {
+            return response(['status' => false, 'message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function createAllProductsPurchase(): \Illuminate\Foundation\Application|\Illuminate\Http\Response|PurchaseResource|\Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\Routing\ResponseFactory
+    {
+        try {
+            return new PurchaseResource($this->purchaseService->createAllProductsPurchase());
         } catch (Exception $exception) {
             return response(['status' => false, 'message' => $exception->getMessage()], 422);
         }

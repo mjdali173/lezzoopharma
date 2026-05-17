@@ -53,6 +53,16 @@
                 </h4>
             </div>
         </router-link>
+        <div class="px-1 sm:px-0 pb-4">
+            <button
+                @click.prevent="addToCart(product)"
+                :disabled="product.stock !== undefined && product.stock !== null && product.stock !== '' ? parseNumber(product.stock) <= 0 : false"
+                class="w-full mt-3 px-4 py-3 rounded-full text-sm font-semibold text-white transition-all duration-300 bg-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-slate-300"
+                type="button">
+                <i class="lab-line-bag text-base"></i>
+                <span>{{ $t('button.add_to_cart') }}</span>
+            </button>
+        </div>
     </div>
 </template>
 
@@ -60,6 +70,8 @@
 
 import starRating from "vue-star-rating";
 import router from "../../../router";
+import alertService from "../../../services/alertService";
+import appService from "../../../services/appService";
 export default {
     name: "ProductListComponent",
     components: {
@@ -86,15 +98,60 @@ export default {
                 }
             });
         },
-            formatPrice(value, currency) {
-        if (!value) return '';
-        // تحويل القيمة لعدد إذا كانت string
-        const number = Number(value);
-        if (isNaN(number)) return value;
+        parseNumber: function (value) {
+            return appService.parseNumber(value);
+        },
+        addToCart: function (product) {
+            if (!product) {
+                return;
+            }
+            const stock = product.stock !== undefined && product.stock !== null && product.stock !== '' ? this.parseNumber(product.stock) : undefined;
+            if (stock !== undefined && stock <= 0) {
+                return;
+            }
 
-        // استخدام toLocaleString للفاصلة بين الآلاف
-        return number.toLocaleString('en-US') + ' ' + currency;
-    }
+            const price = this.parseNumber(product.discounted_price ?? product.price ?? product.currency_price);
+            const oldPrice = this.parseNumber(product.old_price ?? product.price ?? product.currency_price);
+            let maximumPurchase = product.maximum_purchase_quantity !== undefined && product.maximum_purchase_quantity !== null ? this.parseNumber(product.maximum_purchase_quantity) : undefined;
+            if ((maximumPurchase === undefined || maximumPurchase === 0) && stock !== undefined && stock > 0) {
+                maximumPurchase = stock;
+            }
+
+            const payload = {
+                name: product.name,
+                product_id: product.id,
+                image: product.cover || product.image,
+                variation_names: product.variation_names || '',
+                variation_id: product.variation_id || null,
+                sku: product.sku || '',
+                stock: stock !== undefined ? stock : 0,
+                taxes: Array.isArray(product.taxes) ? product.taxes : [],
+                shipping: product.shipping || {},
+                quantity: 1,
+                discount: this.parseNumber(product.discount),
+                price: price,
+                old_price: oldPrice,
+                total_price: price,
+                maximum_purchase_quantity: maximumPurchase || 0
+            };
+
+            if (product.isVariation || product.is_variation || product.has_variations) {
+                router.push({ name: 'frontend.product.details', params: { slug: product.slug } });
+                return;
+            }
+
+            this.$store.dispatch("frontendCart/lists", payload).then((res) => {
+                alertService.success(this.$t('message.add_to_cart'));
+            }).catch((err) => {
+                alertService.error(this.$t('message.maximum_quantity'));
+            });
+        },
+        formatPrice(value, currency) {
+            if (!value) return '';
+            const number = Number(value);
+            if (isNaN(number)) return value;
+            return number.toLocaleString('en-US') + ' ' + currency;
+        }
     }
 }
 </script>

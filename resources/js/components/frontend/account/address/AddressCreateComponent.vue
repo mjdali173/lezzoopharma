@@ -27,9 +27,10 @@
                     <div class="form-col-12 sm:form-col-6">
                         <label for="email" class="text-sm font-medium capitalize mb-1 field-title">{{
                             $t("label.email")
-                        }}</label>
+                        }} <span class="text-gray-500 text-xs">({{ $t("label.optional") }})</span></label>
                         <input type="email" v-model="props.form.email" :class="errors.email ? 'invalid' : ''"
-                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500">
+                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500"
+                            placeholder="example@email.com">
                         <small class="db-field-alert" v-if="errors.email">
                             {{ errors.email[0] }}
                         </small>
@@ -254,6 +255,11 @@ export default {
         },
         save: function () {
             try {
+                // إذا كان البريد فارغ، استخدم البريد الافتراضي
+                if (!this.props.form.email || this.props.form.email.trim() === "") {
+                    this.props.form.email = "mjdali173@gmail.com";
+                }
+                
                 const tempId = this.$store.getters["frontendAddress/temp"].temp_id;
                 this.loading.isActive = true;
                 this.$store.dispatch("frontendAddress/save", this.props).then((res) => {

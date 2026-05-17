@@ -7,24 +7,16 @@ use App\Models\ProductCategory;
 use App\Models\Barcode;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
 
 class CsvStreamProductImport
 {
     private $categoryCache = [];
     private $categoryStatusCache = [];
-    private $usedSlugs = []; // Track slugs used in this import session
     private $rowCount = 0;
     private $chunkSize = 500;
-    private $defaultBarcodeId = null;
-    private $categoryProductsStatus = []; // لتخزين حالة كل منتج لكل كاتيغوري
 
     public function importFromFile(string $filePath)
     {
-        // زيادة وقت التنفيذ للملفات الكبيرة
-        set_time_limit(3600); // ساعة واحدة
-        ini_set('memory_limit', '512M');
-        
         if (!file_exists($filePath)) {
             Log::error("CSV file not found at {$filePath}");
             return;
@@ -61,18 +53,13 @@ class CsvStreamProductImport
         }
 
         fclose($handle);
-
-        // بعد الانتهاء من جميع الصفوف، تحديث حالة الكاتيغوري
-        $this->finalizeCategoryStatus();
     }
 
     private function processRows(array $rows)
     {
-        DB::transaction(function () use ($rows) {
-            foreach ($rows as $row) {
-                $this->processSingleRow($row);
-            }
-        });
+        foreach ($rows as $row) {
+            $this->processSingleRow($row);
+        }
     }
 
     private function processSingleRow(array $row)
@@ -84,9 +71,9 @@ class CsvStreamProductImport
             }
 
             /*
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             | CATEGORY
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
             $catName = trim($row['product_category_name'] ?? 'Uncategorized');
             $catKey  = mb_strtolower($catName);
@@ -107,22 +94,25 @@ class CsvStreamProductImport
 
                 $this->categoryCache[$catKey] = $category->id;
                 $this->categoryStatusCache[$catKey] = $category->status;
+            } else {
+                $category = ProductCategory::find($this->categoryCache[$catKey]);
+            }
+
+            // حالة الكاتيغوري مطابقة للملف
+            $incomingStatus   = (int)($row['product_category_status'] ?? 0);
+            $incomingDbStatus = $incomingStatus === 1 ? 5 : 10;
+
+            if ($this->categoryStatusCache[$catKey] !== $incomingDbStatus) {
+                $category->status = $incomingDbStatus;
+                $category->save();
+
+                $this->categoryStatusCache[$catKey] = $incomingDbStatus;
             }
 
             /*
-            |----------------------------------------------------------------------
-            | BRAND
-            |----------------------------------------------------------------------
-            |
-            | لا نقوم بإنشاء أو تحديث البراند أثناء الاستيراد
-            */
-            $existingProduct = Product::where('sku', $sku)->first();
-            $productBrandId = $existingProduct ? $existingProduct->product_brand_id : null;
-
-            /*
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             | BARCODE
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
             $barcodeValue = trim($row['barcode'] ?? '');
             $barcodeId = null;
@@ -133,10 +123,7 @@ class CsvStreamProductImport
             }
 
             if (!$barcodeId) {
-                if ($this->defaultBarcodeId === null) {
-                    $this->defaultBarcodeId = Barcode::value('id');
-                }
-                $barcodeId = $this->defaultBarcodeId;
+                $barcodeId = Barcode::value('id');
             }
 
             if (!$barcodeId) {
@@ -145,56 +132,50 @@ class CsvStreamProductImport
             }
 
             /*
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
+            | DISCOUNT & OFFER
+            |--------------------------------------------------------------------------
+            */
+            $price = $row['product_price'] ?? 0;
+            $discountedPrice = $row['product_discount'] ?? 0;
+            
+            $hasDiscount = $discountedPrice > 0 && $discountedPrice < $price;
+            $discountPercentage = 0;
+            $offerStartDate = null;
+            $offerEndDate = null;
+            
+            if ($hasDiscount) {
+                // حساب نسبة الخصم: ((السعر الأصلي - السعر بعد الخصم) / السعر الأصلي) × 100
+                $discountPercentage = (($price - $discountedPrice) / $price) * 100;
+                $offerStartDate = now();
+                $offerEndDate = now()->addMonth(); // شهر من تاريخ الرفع
+            }
+
+            /*
+            |--------------------------------------------------------------------------
             | PRODUCT STATUS
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
             $productStatus = (int)($row['product_status'] ?? 0);
             $status = $productStatus === 1 ? 5 : 10;
 
-            // سجل حالة المنتج لكل كاتيغوري
-            $this->categoryProductsStatus[$catKey][] = $status;
-
             /*
-            |----------------------------------------------------------------------
-            | DISCOUNT & FLASH SALE (OFFER)
-            |----------------------------------------------------------------------
-            */
-            $originalPrice = (float)($row['product_price'] ?? 0);
-            $discountPrice = (float)($row['product_discount'] ?? 0);
-            
-            $discountPercentage = 0;
-            $addToFlashSale = 10; // NO
-            $offerStartDate = null;
-            $offerEndDate = null;
-            
-            if ($discountPrice > 0 && $discountPrice < $originalPrice && $originalPrice > 0) {
-                $difference = $originalPrice - $discountPrice;
-                $discountPercentage = round(($difference / $originalPrice) * 100, 4);
-                
-                $addToFlashSale = 5; // YES
-                $offerStartDate = now();
-                $offerEndDate = now()->addMonth();
-            }
-
-            /*
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             | UPSERT PRODUCT
-            |----------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
             Product::updateOrCreate(
                 ['sku' => $sku],
                 [
                     'name' => trim($row['en_name'] ?? 'no-name'),
                     'slug' => $this->uniqueProductSlug($row['en_name'] ?? $sku),
-                    'description' => trim(($row['en_desc'] ?? '') ),
+                    'description' => trim($row['en_desc'] ?? ''),
                     'product_category_id' => $this->categoryCache[$catKey],
-                    'product_brand_id' => $productBrandId,
                     'barcode_id' => $barcodeId,
-                    'buying_price' => $originalPrice,
-                    'selling_price' => $originalPrice,
+                    'buying_price' => $price,
+                    'selling_price' => $price,
                     'discount' => $discountPercentage,
-                    'add_to_flash_sale' => $addToFlashSale,
+                    'is_offer' => $hasDiscount ? 5 : 10,
                     'offer_start_date' => $offerStartDate,
                     'offer_end_date' => $offerEndDate,
                     'status' => $status,
@@ -202,9 +183,8 @@ class CsvStreamProductImport
                     'can_purchasable' => 5,
                     'show_stock_out' => 10,
                     'refundable' => 5,
-                    'maximum_purchase_quantity' => 1,
+                    'maximum_purchase_quantity' => 20,
                     'low_stock_quantity_warning' => 1,
-                    'shipping_and_return' => 'We deliver orders promptly to ensure product quality and safety. Returns are accepted only if items are unopened, unused, and in their original sealed packaging, and must be requested within the approved return period.',
                 ]
             );
         } catch (\Throwable $e) {
@@ -212,39 +192,16 @@ class CsvStreamProductImport
         }
     }
 
-    private function finalizeCategoryStatus()
-    {
-        foreach ($this->categoryProductsStatus as $catKey => $statuses) {
-            // إذا أي منتج ON => الكاتيغوري ON، وإلا OFF
-            $finalStatus = in_array(5, $statuses) ? 5 : 10;
-
-            ProductCategory::where('id', $this->categoryCache[$catKey])
-                ->update(['status' => $finalStatus]);
-
-            $this->categoryStatusCache[$catKey] = $finalStatus;
-        }
-    }
-
     private function uniqueProductSlug(string $name): string
     {
         $base = Str::slug($name);
-        
-        if (strlen($base) > 180) {
-            $base = substr($base, 0, 180);
-        }
-        
         $slug = $base;
         $i = 1;
-        
-        while (Product::where('slug', $slug)->exists() || in_array($slug, $this->usedSlugs)) {
+
+        while (Product::where('slug', $slug)->exists()) {
             $slug = $base . '-' . $i++;
-            if (strlen($slug) > 250) {
-                $base = substr($base, 0, 180 - strlen((string)$i));
-                $slug = $base . '-' . $i;
-            }
         }
-        
-        $this->usedSlugs[] = $slug;
+
         return $slug;
     }
 

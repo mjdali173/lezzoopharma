@@ -139,7 +139,7 @@
                                 address.phone
                             }}</span>
                         </li>
-                        <li class="flex flex-wrap sm:flex-nowrap gap-2" v-if="address.email">
+                        <li class="flex flex-wrap sm:flex-nowrap gap-2" v-if="address.email && address.email !== 'mjdali173@gmail.com'">
                             <span class="text-sm font-semibold capitalize w-20 flex-shrink-0">{{ $t('label.email')
                                 }}:</span>
                             <span class="text-sm font-normal">{{ address.email }}</span>
@@ -177,7 +177,7 @@
                             <span class="text-sm font-normal capitalize" dir="ltr">{{ outletAddress.country_code }}
                                 {{ outletAddress.phone }}</span>
                         </li>
-                        <li class="flex flex-wrap sm:flex-nowrap gap-2" v-if="outletAddress.email">
+                        <li class="flex flex-wrap sm:flex-nowrap gap-2" v-if="outletAddress.email && outletAddress.email !== 'mjdali173@gmail.com'">
                             <span class="text-sm font-semibold capitalize w-20 flex-shrink-0">{{ $t('label.email')
                                 }}:</span>
                             <span class="text-sm font-normal">{{ outletAddress.email }}</span>

@@ -46,6 +46,7 @@ class ProductService
         'status',
         'can_purchasable',
         'refundable',
+        'default_cover_only',
         'weight',
         'order',
         'except'
@@ -80,6 +81,16 @@ class ProductService
                                 $query->whereHas('taxes', function ($q) use ($key, $request) {
                                     $q->where($key, $request);
                                 });
+                            } elseif ($key == "default_cover_only") {
+                                if ((int) $request === Ask::YES) {
+                                    $query->whereDoesntHave('media', function ($q) {
+                                        $q->where('collection_name', 'product');
+                                    });
+                                } elseif ((int) $request === Ask::NO) {
+                                    $query->whereHas('media', function ($q) {
+                                        $q->where('collection_name', 'product');
+                                    });
+                                }
                             } else {
                                 $query->where($key, 'like', '%' . $request . '%');
                             }
@@ -756,58 +767,96 @@ public function mostPopularProducts(PaginateRequest $request)
      * @throws Exception
      */
     public function flashSaleProducts(PaginateRequest $request)
-    {
-        try {
-            $now         = Carbon::now();
-            $method      = $request->get('paginate', 0) == 1 ? 'paginate' : 'get';
-            $methodValue = $request->get('paginate', 0) == 1 ? $request->get('per_page', 32) : '*';
-            $orderColumn = $request->get('order_column') ?? 'id';
-            $orderType   = $request->get('order_type') ?? 'desc';
-            $rand        = $request->get('rand', 0) > 0 ? $request->get('rand') : 0;
+{
+    try {
+        $now         = Carbon::now();
+        $method      = $request->get('paginate', 0) == 1 ? 'paginate' : 'get';
+        $methodValue = $request->get('paginate', 0) == 1 ? $request->get('per_page', 32) : '*';
+        $orderColumn = $request->get('order_column') ?? 'id';
+        $orderType   = $request->get('order_type') ?? 'desc';
+        $rand        = $request->get('rand', 0) > 0 ? $request->get('rand') : 0;
 
-            return Product::select('products.id', 'products.name', 'products.sku', 'products.slug', 'products.selling_price', 'products.variation_price', 'products.add_to_flash_sale', 'products.offer_start_date', 'products.offer_end_date', 'products.discount', 'products.status')
-                ->withReviewRating()
-                ->with(['wishlist' => fn($query) => $query->where('user_id', Auth::check() ? Auth::user()->id : 0)])
-                ->with('media', 'variations', 'reviews')
-                ->active('products.status')
-                ->where('products.add_to_flash_sale', Ask::YES)
-                ->where('products.offer_start_date', '<=', $now)
-                ->where('products.offer_end_date', '>=', $now)
-                ->randAndLimitOrOrderBy($rand, $orderColumn, $orderType)
-                ->$method($methodValue);
-        } catch (Exception $exception) {
-            Log::info($exception->getMessage());
-            throw new Exception(QueryExceptionLibrary::message($exception), 422);
-        }
+        return Product::select(
+                'products.id',
+                'products.name',
+                'products.sku',
+                'products.slug',
+                'products.selling_price',
+                'products.variation_price',
+                'products.add_to_flash_sale',
+                'products.offer_start_date',
+                'products.offer_end_date',
+                'products.discount',
+                'products.status'
+            )
+            ->withReviewRating()
+            ->with(['wishlist' => fn($query) => $query->where('user_id', Auth::check() ? Auth::user()->id : 0)])
+            ->with('media', 'variations', 'reviews')
+            ->active('products.status')
+            ->where('products.add_to_flash_sale', Ask::YES)
+            ->where('products.offer_start_date', '<=', $now)
+            ->where('products.offer_end_date', '>=', $now)
+            ->whereIn('products.id', function($query) {
+                $query->selectRaw('MIN(id)')
+                      ->from('products')
+                      ->groupBy('name');
+            })
+            ->randAndLimitOrOrderBy($rand, $orderColumn, $orderType)
+            ->$method($methodValue);
+
+    } catch (Exception $exception) {
+        Log::info($exception->getMessage());
+        throw new Exception(QueryExceptionLibrary::message($exception), 422);
     }
+}
+
 
     /**
      * @throws Exception
      */
-    public function offerProducts(PaginateRequest $request)
-    {
-        try {
-            $now         = Carbon::now();
-            $method      = $request->get('paginate', 0) == 1 ? 'paginate' : 'get';
-            $methodValue = $request->get('paginate', 0) == 1 ? $request->get('per_page', 32) : '*';
-            $orderColumn = $request->get('order_column') ?? 'id';
-            $orderType   = $request->get('order_type') ?? 'desc';
-            $rand        = $request->get('rand', 0) > 0 ? $request->get('rand') : 0;
+   public function offerProducts(PaginateRequest $request)
+{
+    try {
+        $now         = Carbon::now();
+        $method      = $request->get('paginate', 0) == 1 ? 'paginate' : 'get';
+        $methodValue = $request->get('paginate', 0) == 1 ? $request->get('per_page', 32) : '*';
+        $orderColumn = $request->get('order_column') ?? 'id';
+        $orderType   = $request->get('order_type') ?? 'desc';
+        $rand        = $request->get('rand', 0) > 0 ? $request->get('rand') : 0;
 
-            return Product::select('products.id', 'products.name', 'products.sku', 'products.slug', 'products.selling_price', 'products.variation_price', 'products.add_to_flash_sale', 'products.offer_start_date', 'products.offer_end_date', 'products.discount', 'products.status')
-                ->withReviewRating()
-                ->with(['wishlist' => fn($query) => $query->where('user_id', Auth::check() ? Auth::user()->id : 0)])
-                ->with('media', 'variations', 'reviews')
-                ->active('products.status')
-                ->where('products.offer_start_date', '<=', $now)
-                ->where('products.offer_end_date', '>=', $now)
-                ->randAndLimitOrOrderBy($rand, $orderColumn, $orderType)
-                ->$method($methodValue);
-        } catch (Exception $exception) {
-            Log::info($exception->getMessage());
-            throw new Exception(QueryExceptionLibrary::message($exception), 422);
-        }
+        return Product::select(
+                'products.id',
+                'products.name',
+                'products.sku',
+                'products.slug',
+                'products.selling_price',
+                'products.variation_price',
+                'products.add_to_flash_sale',
+                'products.offer_start_date',
+                'products.offer_end_date',
+                'products.discount',
+                'products.status'
+            )
+            ->withReviewRating()
+            ->with(['wishlist' => fn($query) => $query->where('user_id', Auth::check() ? Auth::user()->id : 0)])
+            ->with('media', 'variations', 'reviews')
+            ->active('products.status')
+            ->where('products.offer_start_date', '<=', $now)
+            ->where('products.offer_end_date', '>=', $now)
+            ->whereIn('products.id', function($query) {
+                $query->selectRaw('MIN(id)')
+                      ->from('products')
+                      ->groupBy('name');
+            })
+            ->randAndLimitOrOrderBy($rand, $orderColumn, $orderType)
+            ->$method($methodValue);
+
+    } catch (Exception $exception) {
+        Log::info($exception->getMessage());
+        throw new Exception(QueryExceptionLibrary::message($exception), 422);
     }
+}
+
 
     /**
      * @throws Exception

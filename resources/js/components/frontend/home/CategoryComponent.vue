@@ -2,12 +2,18 @@
     <LoadingComponent :props="loading" />
     <section v-if="categories.length > 0" class="sm:mb-10">
         <div class="container">
-            <h2 class="text-2xl sm:text-4xl font-bold -mb-10">{{ $t('label.browse_by_categories')}}</h2>
-            <Swiper dir="ltr" :speed="1000" :loop="true" :navigation="true" :modules="modules" class="navigate-swiper" :breakpoints="breakpoints">
+            <div class="flex items-center justify-between -mb-10">
+                <h2 class="text-2xl sm:text-4xl font-bold">{{ $t('label.browse_by_categories')}}</h2>
+                <router-link :to="{name: 'frontend.categories'}" 
+                             class="bg-primary text-white px-6 py-2 sm:px-8 sm:py-3 rounded-lg font-medium hover:bg-primary-dark transition-colors text-sm sm:text-base z-10">
+                    {{ $t('label.show_more') }}
+                </router-link>
+            </div>
+            <Swiper dir="ltr" :speed="1000" :loop="true" :navigation="false" :modules="modules" class="navigate-swiper" :breakpoints="breakpoints">
                 <SwiperSlide v-for="category in categories" class="mobile:!w-24">
                     <router-link :to="{name: 'frontend.product', query:{ category: category.slug}}"
                                  class="w-full rounded-2xl shadow-xs group">
-                        <img class="w-full h-[120px] object-cover block rounded-tl-2xl rounded-tr-2xl" :src="category.thumb" alt="category" >
+                        <img class="w-full object-cover block rounded-tl-2xl rounded-tr-2xl" :src="category.thumb" alt="category" >
                         <span class="text-sm sm:text-xl font-medium capitalize text-center py-2 px-3 overflow-hidden whitespace-nowrap text-ellipsis block rounded-bl-2xl rounded-br-2xl group-hover:text-primary">
                             {{ category.name }}
                         </span>
@@ -80,4 +86,5 @@ export default {
     },
 }
 </script>
+
 

@@ -253,6 +253,7 @@ export default {
                     this.props.form = {
                         name: productSection.name,
                         status: productSection.status,
+                        link: productSection.link || "",
                     };
                 })
                 .catch((err) => {

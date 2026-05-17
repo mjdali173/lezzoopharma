@@ -192,8 +192,9 @@ export default {
   .whatsapp-float {
     width: 50px;
     height: 50px;
-    bottom: 20px;
+    bottom: 80px;
     right: 20px;
+    z-index: 10;
   }
   
   .whatsapp-float svg {

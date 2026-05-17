@@ -2,6 +2,13 @@
     <LoadingComponent :props="loading" />
 
     <div class="col-12">
+        <div class="mb-4">
+            <router-link :to="{ name: 'admin.product-sections.list' }"
+                class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition">
+                <i class="lab lab-line-arrow-left lab-font-size-16"></i>
+                <span>{{ $t('label.product_sections') }}</span>
+            </router-link>
+        </div>
         <div id="productSection" class="db-tab-div active">
             <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 mb-5">
                 <button @click.prevent="multiTargets($event, 'tab-action', 'tab-content', 'productSectionInformation')"
@@ -35,6 +42,20 @@
                             <div class="db-list-item p-0">
                                 <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.slug') }}</span>
                                 <span class="db-list-item-text w-full sm:w-1/2">{{ productSection.slug }}</span>
+                            </div>
+                        </div>
+
+                        <div class="col-12 sm:col-6 !py-1.5">
+                            <div class="db-list-item p-0">
+                                <span class="db-list-item-title w-full sm:w-1/2">{{ $t('label.link') }}</span>
+                                <span class="db-list-item-text w-full sm:w-1/2" v-if="productSection.link">
+                                    <a :href="productSection.link" target="_blank" class="text-primary hover:underline">
+                                        {{ productSection.link }}
+                                    </a>
+                                </span>
+                                <span class="db-list-item-text w-full sm:w-1/2 text-gray-400" v-else>
+                                    {{ $t('message.no_data') }}
+                                </span>
                             </div>
                         </div>
 

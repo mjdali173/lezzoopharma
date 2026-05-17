@@ -76,6 +76,16 @@ export const purchase = {
                 });
             })
         },
+        createAllProductsPurchase: function (context, payload) {
+            return new Promise((resolve, reject) => {
+                axios.post('admin/purchase/create-all-products').then((res) => {
+                    context.dispatch('lists', payload.search).then().catch();
+                    resolve(res);
+                }).catch((err) => {
+                    reject(err);
+                });
+            });
+        },
         show: function (context, payload) {
             return new Promise((resolve, reject) => {
                 axios.get(`admin/purchase/show/${payload}`).then((res) => {

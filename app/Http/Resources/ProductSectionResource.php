@@ -19,6 +19,7 @@ class ProductSectionResource extends JsonResource
             'id'       => $this->id,
             'name'     => $this->name,
             'slug'     => $this->slug,
+            'link'     => $this->link,
             'status'   => $this->status
         ];
     }

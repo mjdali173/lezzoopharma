@@ -8,7 +8,7 @@
                 <div v-for="category in categories" :key="category.id" @click="handleCategoryClick(category)"
                      class="cursor-pointer group">
                     <div class="w-full rounded-2xl shadow-md hover:shadow-xl transition-all duration-300">
-                        <img class="w-full h-[150px] sm:h-[180px] object-cover block rounded-tl-2xl rounded-tr-2xl" 
+                        <img class="w-full  object-cover block rounded-tl-2xl rounded-tr-2xl" 
                              :src="category.thumb" 
                              :alt="category.name">
                         <div class="p-3 sm:p-4 bg-white rounded-bl-2xl rounded-br-2xl">

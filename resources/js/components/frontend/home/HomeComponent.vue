@@ -1,7 +1,7 @@
 <template>
     <SliderComponent />
 
-    <FeaturesComponent />
+    <FeaturesComponent class="hidden md:block" />
 
     <ProductBrandComponent />
 

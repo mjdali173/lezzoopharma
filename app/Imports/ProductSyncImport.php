@@ -23,6 +23,22 @@ class ProductSyncImport implements ToModel, WithHeadingRow, SkipsEmptyRows, Skip
             $excelStatus = (int)($row['product_status'] ?? 0);
             $name = trim($row['en_name'] ?? 'no-name');
             $price = $row['product_price'] ?? 0;
+            $discountedPrice = $row['product_discount'] ?? 0;
+
+            /* ======================
+             | حساب الخصم والأوفر
+             ====================== */
+            $hasDiscount = $discountedPrice > 0 && $discountedPrice < $price;
+            $discountPercentage = 0;
+            $offerStartDate = null;
+            $offerEndDate = null;
+
+            if ($hasDiscount) {
+                // حساب نسبة الخصم: ((السعر الأصلي - السعر بعد الخصم) / السعر الأصلي) × 100
+                $discountPercentage = (($price - $discountedPrice) / $price) * 100;
+                $offerStartDate = now();
+                $offerEndDate = now()->addMonth(); // شهر من تاريخ الرفع
+            }
 
             /* ======================
              | CATEGORY SYNC
@@ -58,6 +74,10 @@ class ProductSyncImport implements ToModel, WithHeadingRow, SkipsEmptyRows, Skip
                     'buying_price'  => $price,
                     'selling_price' => $price,
                     'product_category_id' => $category?->id,
+                    'discount' => $discountPercentage,
+                    'is_offer' => $hasDiscount ? 5 : 10,
+                    'offer_start_date' => $offerStartDate,
+                    'offer_end_date' => $offerEndDate,
                 ]);
 
                 return null;
@@ -75,6 +95,10 @@ class ProductSyncImport implements ToModel, WithHeadingRow, SkipsEmptyRows, Skip
                 'barcode_id' => \App\Models\Barcode::first()?->id,
                 'buying_price'  => $price,
                 'selling_price' => $price,
+                'discount' => $discountPercentage,
+                'is_offer' => $hasDiscount ? 5 : 10,
+                'offer_start_date' => $offerStartDate,
+                'offer_end_date' => $offerEndDate,
                 'status' => 5,
                 'can_purchasable' => 5,
                 'show_stock_out' => 5,

@@ -120,7 +120,7 @@ class ProductSectionService
  public function productSectionWithProduct()
 {
     try {
-        return ProductSection::select('product_sections.id', 'product_sections.name', 'product_sections.slug', 'product_sections.status')
+        return ProductSection::select('product_sections.id', 'product_sections.name', 'product_sections.slug', 'product_sections.link', 'product_sections.status')
             ->with(['products' => function ($query) {
                 $query->select(
                         'products.id', 'products.name', 'products.sku', 'products.slug', 
@@ -142,8 +142,7 @@ class ProductSectionService
                 $uniqueProducts = $section->products->unique('name')->values();
 
                 // أخذ أول 8 منتجات بعد إزالة التكرار
-                $section->setRelation('products', $uniqueProducts->take(8));
-
+$section->setRelation('products', $uniqueProducts->shuffle()->take(12));
                 return $section;
             });
     } catch (Exception $exception) {

@@ -25,7 +25,7 @@
                 <span v-if="address.phone" class="block text-sm leading-6">{{
                     address.country_code ?? ''
                     }} {{ address.phone }},</span>
-                <span v-if="address.email" class="block text-sm leading-6">{{ address.email }},</span>
+                <span v-if="address.email && address.email !== 'mjdali173@gmail.com'" class="block text-sm leading-6">{{ address.email }},</span>
                 <span v-if="address.state" class="block text-sm leading-6">{{ address.state }},</span>
                 <span v-if="address.city" class="block text-sm leading-6">{{ address.city }},</span>
                 <span v-if="address.country" class="block text-sm leading-6">{{ address.country }},</span>
@@ -59,10 +59,11 @@
 
                     <div class="form-col-12 sm:form-col-6">
                         <label for="email" class="text-sm font-medium capitalize mb-1 field-title">
-                            {{ $t("label.email") }}
+                            {{ $t("label.email") }} <span class="text-gray-500 text-xs">({{ $t("label.optional") }})</span>
                         </label>
                         <input type="email" v-model="address.form.email" :class="errors.email ? 'invalid' : ''"
-                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500">
+                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500"
+                            placeholder="example@email.com">
                         <small class="db-field-alert" v-if="errors.email">
                             {{ errors.email[0] }}
                         </small>
@@ -73,26 +74,16 @@
                             {{ $t("label.phone") }}
                         </label>
                         <div :class="errors.phone ? 'invalid' : ''" class="field-control flex items-center">
-                            <div class="w-fit flex-shrink-0 dropdown-group">
-                                <button type="button" class="flex items-center gap-1 dropdown-btn">
-                                    {{ address.flag }}
-                                    <span class="whitespace-nowrap flex-shrink-0 text-xs">
-                                        {{ address.form.country_code }}
-                                    </span>
-                                    <i class="fa-solid fa-caret-down text-xs"></i>
-                                </button>
-                                <ul
-                                    class="p-1.5 w-24 rounded-lg shadow-xl absolute top-8 -left-4 z-10 border border-gray-200 bg-white scale-y-0 origin-top dropdown-list !h-52 !overflow-x-hidden !overflow-y-auto thin-scrolling">
-                                    <li v-for="countryCode in countryCodes" @click.prevent="changeCountry(countryCode)"
-                                        class="flex items-center gap-2 p-1.5 rounded-md cursor-pointer hover:bg-gray-100">
-                                        {{ countryCode.flag_emoji }}
-                                        <span class="whitespace-nowrap text-xs">{{ countryCode.calling_code }}</span>
-                                    </li>
-                                </ul>
+                            <div class="w-fit flex-shrink-0 px-3 py-2 bg-gray-100 border-r border-[#D9DBE9]">
+                                <span class="flex items-center gap-1">
+                                    🇮🇶
+                                    <span class="whitespace-nowrap flex-shrink-0 text-xs font-medium">+964</span>
+                                </span>
                             </div>
                             <input v-model="address.form.phone" v-on:keypress="phoneNumber($event)"
                                 :class="errors.phone ? 'invalid' : ''" type="text" id="phone"
-                                class="pl-2 text-sm w-full h-full" />
+                                placeholder="7XX XXX XXXX"
+                                class="pl-3 text-sm w-full h-full" />
                         </div>
 
                         <small class="db-field-alert" v-if="errors.phone">
@@ -104,12 +95,8 @@
                         <label class="text-sm font-medium capitalize mb-1 field-title required" for="country">
                             {{ $t('label.country') }}
                         </label>
-                        <vue-select
-                            class="w-full h-12 px-4 rounded-lg text-base capitalize border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500 appearance-none"
-                            id="country" :class="errors.country ? 'invalid' : ''" v-model="address.form.country"
-                            @update:modelValue="callStates($event)" :options="countries" label-by="name" value-by="name"
-                            :closeOnSelect="true" :searchable="true" :clearOnClose="true" placeholder="--"
-                            search-placeholder="--" />
+                        <input type="text" value="Iraq" disabled readonly
+                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] bg-gray-100 cursor-not-allowed">
                         <small class="db-field-alert" v-if="errors.country">
                             {{ errors.country[0] }}
                         </small>
@@ -144,15 +131,9 @@
                         </small>
                     </div>
 
-                    <div class="form-col-12 sm:form-col-6">
-                        <label class="text-sm font-medium capitalize mb-1" for="zip_code">
-                            {{ $t('label.zip_code') }}
-                        </label>
-                        <input type="text" v-model="address.form.zip_code" :class="errors.zip_code ? 'invalid' : ''"
-                            class="w-full h-12 px-4 rounded-lg text-base border border-[#D9DBE9] hover:border-primary/30 focus-within:border-primary/30 transition-all duration-500">
-                        <small class="db-field-alert" v-if="errors.zip_code">
-                            {{ errors.zip_code[0] }}
-                        </small>
+                    <!-- حقل zip_code مخفي وقيمته ثابتة على 25000 -->
+                    <div v-if="false" class="form-col-12 sm:form-col-6">
+                        <input type="hidden" v-model="address.form.zip_code" value="25000">
                     </div>
 
                     <div class="form-col-12 sm:form-col-6">
@@ -213,12 +194,12 @@ export default {
                 form: {
                     full_name: "",
                     email: "",
-                    country_code: null,
+                    country_code: "+964",
                     phone: "",
-                    country: null,
+                    country: "Iraq",
                     state: null,
                     city: null,
-                    zip_code: "",
+                    zip_code: "25000",
                     address: "",
                 },
                 search: {
@@ -227,8 +208,8 @@ export default {
                     order_type: "asc",
 
                 },
-                flag: "",
-                calling_code: "",
+                flag: "🇮🇶",
+                calling_code: "+964",
                 states: [],
                 cities: []
             },
@@ -252,10 +233,23 @@ export default {
         }
     },
     mounted() {
+        // تثبيت القيم على العراق
+        this.address.form.country_code = "+964";
+        this.address.form.country = "Iraq";
+        this.address.form.zip_code = "25000";
+        this.address.calling_code = "+964";
+        this.address.flag = "🇮🇶";
+
         this.loading.isActive = true;
-        setTimeout(() => {
-            this.callCountry();
-        }, 300);
+        
+        // جلب ولايات العراق مباشرة
+        this.$store.dispatch('frontendCountryStateCity/statesByCountry', 'Iraq')
+            .then((res) => {
+                this.address.states = res.data.data;
+            }).catch((err) => {
+                console.error(err);
+            });
+
         this.$store.dispatch("frontendAddress/lists", {
             search: {
                 paginate: 0,
@@ -264,21 +258,6 @@ export default {
             }
         }).then((res) => {
             this.loading.isActive = false;
-        }).catch((err) => {
-            this.loading.isActive = false;
-        });
-
-        this.loading.isActive = true;
-        this.$store.dispatch('frontendCountryCode/lists');
-        this.$store.dispatch('company/lists').then(companyRes => {
-            this.$store.dispatch('frontendCountryCode/show', companyRes.data.data.company_country_code).then(res => {
-                this.address.form.country_code = res.data.data.calling_code;
-                this.address.calling_code = res.data.data.calling_code;
-                this.address.flag = res.data.data.flag_emoji;
-                this.loading.isActive = false;
-            }).catch((err) => {
-                this.loading.isActive = false;
-            });
         }).catch((err) => {
             this.loading.isActive = false;
         });
@@ -298,16 +277,17 @@ export default {
             this.$store.dispatch('frontendCountryStateCity/countries');
         },
         changeCountry: function (e) {
-            this.address.flag = e.flag_emoji;
-            this.address.form.country_code = e.calling_code;
+            // معطلة - الدولة ثابتة على العراق
+            return;
         },
         callStates: function (countryName) {
+            // فرض العراق دائماً
             this.address.form.state = null;
             this.address.cities = [];
             this.address.states = [];
             this.address.form.city = null;
 
-            this.$store.dispatch('frontendCountryStateCity/statesByCountry', countryName)
+            this.$store.dispatch('frontendCountryStateCity/statesByCountry', 'Iraq')
                 .then((res) => {
                     this.address.states = res.data.data;
                 })
@@ -328,12 +308,12 @@ export default {
             this.address.form = {
                 full_name: "",
                 email: "",
-                country_code: this.address.calling_code,
+                country_code: "+964",
                 phone: "",
-                country: null,
+                country: "Iraq",
                 state: null,
                 city: null,
-                zip_code: "",
+                zip_code: "25000",
                 address: "",
             };
             this.address.states = [];
@@ -341,6 +321,16 @@ export default {
         },
         save: function () {
             try {
+                // فرض العراق قبل الحفظ
+                this.address.form.country = "Iraq";
+                this.address.form.country_code = "+964";
+                this.address.form.zip_code = "25000";
+                
+                // إذا كان البريد فارغ، استخدم البريد الافتراضي
+                if (!this.address.form.email || this.address.form.email.trim() === "") {
+                    this.address.form.email = "mjdali173@gmail.com";
+                }
+                
                 const tempId = this.$store.getters["frontendAddress/temp"].temp_id;
                 this.loading.isActive = true;
                 this.$store.dispatch("frontendAddress/save", this.address).then((res) => {
@@ -350,12 +340,12 @@ export default {
                     this.address.form = {
                         full_name: "",
                         email: "",
-                        country_code: this.address.calling_code,
+                        country_code: "+964",
                         phone: "",
-                        country: null,
+                        country: "Iraq",
                         state: null,
                         city: null,
-                        zip_code: "",
+                        zip_code: "25000",
                         address: "",
                     };
                     this.address.states = [];
